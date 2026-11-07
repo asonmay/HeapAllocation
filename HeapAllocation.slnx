@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="HeapAllocation/HeapAllocation.vcxproj" Id="d81e2bfa-f195-4c0d-bb59-980f911e2bd7" />
+</Solution>
