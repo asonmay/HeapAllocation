@@ -1,6 +1,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <array>
+#include <iostream>
+#include <stdexcept>
 #include "Node.hpp"
 
 template <std::size_t Capacity>
@@ -14,32 +16,65 @@ public:
 	void Free(void* ptr, std::size_t size);
 
 private:
+	const int startingPointerIndex = Capacity - (sizeof(std::size_t));
+
 	template<typename T>
-	void InsertPointer(T* ptr, int destinationIndex);
+	void InsertPointer(T ptr, int destinationIndex);
+	Node<std::size_t>** FindOpenSpace(std::size_t size);
 };
 
 template <std::size_t Capacity>
 template <typename T>
-void MemoryAllicator<Capacity>::InsertPointer(T* ptr, int destinationIndex)
+void MemoryAllicator<Capacity>::InsertPointer(T ptr, int destinationIndex)
 {
-	T address = (T)ptr;
 	uint8_t* bptr = &data[destinationIndex];
 	T* destinationPtr = (T*)bptr;
-	*destinationPtr = address;
+	*destinationPtr = ptr;
 }
 
 template <std::size_t Capacity>
 MemoryAllicator<Capacity>::MemoryAllicator()
 {
-	InsertPointer(data.data(), Capacity-1);
-	Node<uint8_t>* node = new Node<uint8_t>(Capacity, nullptr, nullptr);
-	InsertPointer(node, 0);
+	InsertPointer<uint8_t*>(data.data(), startingPointerIndex);
+	Node<std::size_t> node = Node<std::size_t>(Capacity - sizeof(std::size_t), nullptr, nullptr);
+	InsertPointer<Node<std::size_t>>(node, 0);
+}
+
+template <std::size_t Capacity>
+Node<std::size_t>** MemoryAllicator<Capacity>::FindOpenSpace(std::size_t size)
+{
+	Node<std::size_t>** node = (Node<std::size_t>**)(&data[startingPointerIndex]);
+
+	do
+	{
+		if ((*node)->Value > size)
+		{
+			return node;
+		}
+		else
+		{
+			node = &((*node)->Next);
+		}
+	} while ((*node)->Next != nullptr);
+
+	return nullptr;
 }
 
 template <std::size_t Capacity>
 void* MemoryAllicator<Capacity>::Allocate(std::size_t size)
 {
+	Node<std::size_t>** openSpace = FindOpenSpace(size);
+	if (openSpace == nullptr)
+	{
+		throw std::runtime_error::runtime_error("No free space to allocate memory");
+	}
 
+	Node<std::size_t>* oldNode = *openSpace;
+	Node<std::size_t>* newNode = new ((uint8_t*)(*openSpace) + size) Node<std::size_t>(oldNode->Value - size, oldNode->Previous, oldNode->Next);
+	*openSpace = newNode;
+	if (newNode->Next != nullptr) newNode->Next->Previous = newNode;
+
+	return (void*)openSpace;
 }
 
 template <std::size_t Capacity>

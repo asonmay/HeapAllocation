@@ -1,6 +1,10 @@
 #include <iostream>
-
+#include "MemoryAllicator.hpp"
 int main()
 {
-    std::cout << "Hello World!\n";
+    MemoryAllicator<128> memory = MemoryAllicator<128>();
+    int number = 32;
+    int* numberPtr = (int*)memory.Allocate(number);
+    int* fgds = (int*)memory.Allocate(10);
+    ;
 }
