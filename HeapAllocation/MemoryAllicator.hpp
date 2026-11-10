@@ -80,5 +80,20 @@ void* MemoryAllicator<Capacity>::Allocate(std::size_t size)
 template <std::size_t Capacity>
 void MemoryAllicator<Capacity>::Free(void* ptr, std::size_t size)
 {
+	Node<std::size_t>** node = (Node<std::size_t>**)(&data[startingPointerIndex]);
+	Node<std::size_t>* newNode = new (ptr) Node<std::size_t>(size, nullptr, nullptr);
 
+	do
+	{
+		if ((*node)>newNode)
+		{
+			newNode->Next = (*node);
+			newNode->Previous = (*node)->Previous;
+			(*node)->Previous = newNode;
+		}
+		else
+		{
+			node = &((*node)->Next);
+		}
+	} while ((*node)->Next != nullptr);
 }
