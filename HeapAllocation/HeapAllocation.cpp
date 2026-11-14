@@ -6,5 +6,7 @@ int main()
     int number = 32;
     int* numberPtr = (int*)memory.Allocate(number);
     int* fgds = (int*)memory.Allocate(10);
+    memory.Free(numberPtr, 32);
+    memory.Free(fgds, 10);
     ;
 }

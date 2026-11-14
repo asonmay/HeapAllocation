@@ -70,11 +70,18 @@ void* MemoryAllicator<Capacity>::Allocate(std::size_t size)
 	}
 
 	Node<std::size_t>* oldNode = *openSpace;
-	Node<std::size_t>* newNode = new ((uint8_t*)(*openSpace) + size) Node<std::size_t>(oldNode->Value - size, oldNode->Previous, oldNode->Next);
+	Node<std::size_t>* newNode = new (((uint8_t*)(*openSpace)) + size) Node<std::size_t>(oldNode->Value - size, oldNode->Previous, oldNode->Next);
 	*openSpace = newNode;
 	if (newNode->Next != nullptr) newNode->Next->Previous = newNode;
 
-	return (void*)openSpace;
+	uint8_t* ptr = (uint8_t*)oldNode;
+	while (ptr < (uint8_t*)*openSpace)
+	{
+		*ptr = 67;
+		ptr++;
+	}
+
+	return (void*)oldNode;
 }
 
 template <std::size_t Capacity>
@@ -87,9 +94,20 @@ void MemoryAllicator<Capacity>::Free(void* ptr, std::size_t size)
 	{
 		if ((*node)>newNode)
 		{
-			newNode->Next = (*node);
-			newNode->Previous = (*node)->Previous;
-			(*node)->Previous = newNode;
+			if ((*node) <= newNode + 1)
+			{
+				newNode->Next = (*node)->Next;
+				newNode->Previous = (*node)->Previous;
+				newNode->Value = (*node)->Value + size;
+			}
+			else
+			{
+				newNode->Next = (*node);
+				newNode->Previous = (*node)->Previous;
+				(*node)->Previous = newNode;
+			}
+			if (newNode->Previous != nullptr) newNode->Next->Previous = newNode;
+			if (newNode->Next != nullptr) newNode->Next->Previous = newNode;
 		}
 		else
 		{
