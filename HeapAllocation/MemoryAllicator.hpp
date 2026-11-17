@@ -21,7 +21,19 @@ private:
 	template<typename T>
 	void InsertPointer(T ptr, int destinationIndex);
 	Node<std::size_t>** FindOpenSpace(std::size_t size);
+	void SetData(uint8_t* ptr, std::size_t size, uint8_t value);
 };
+
+template <std::size_t Capacity>
+void MemoryAllicator<Capacity>::SetData(uint8_t* ptr, std::size_t size, uint8_t value)
+{
+	uint8_t* temp = (uint8_t*)ptr;
+	while (temp < (uint8_t*)ptr + size)
+	{
+		*temp = value;
+		temp++;
+	}
+}
 
 template <std::size_t Capacity>
 template <typename T>
@@ -35,6 +47,7 @@ void MemoryAllicator<Capacity>::InsertPointer(T ptr, int destinationIndex)
 template <std::size_t Capacity>
 MemoryAllicator<Capacity>::MemoryAllicator()
 {
+	SetData((uint8_t*)&data[0], Capacity, 0);
 	InsertPointer<uint8_t*>(data.data(), startingPointerIndex);
 	Node<std::size_t> node = Node<std::size_t>(Capacity - sizeof(std::size_t), nullptr, nullptr);
 	InsertPointer<Node<std::size_t>>(node, 0);
@@ -66,7 +79,7 @@ void* MemoryAllicator<Capacity>::Allocate(std::size_t size)
 	Node<std::size_t>** openSpace = FindOpenSpace(size);
 	if (openSpace == nullptr)
 	{
-		throw std::runtime_error::runtime_error("No free space to allocate memory");
+		throw std::bad_alloc();
 	}
 
 	Node<std::size_t>* oldNode = *openSpace;
@@ -74,12 +87,7 @@ void* MemoryAllicator<Capacity>::Allocate(std::size_t size)
 	*openSpace = newNode;
 	if (newNode->Next != nullptr) newNode->Next->Previous = newNode;
 
-	uint8_t* ptr = (uint8_t*)oldNode;
-	while (ptr < (uint8_t*)*openSpace)
-	{
-		*ptr = 67;
-		ptr++;
-	}
+	SetData((uint8_t*)oldNode, size, 67);
 
 	return (void*)oldNode;
 }
@@ -88,26 +96,36 @@ template <std::size_t Capacity>
 void MemoryAllicator<Capacity>::Free(void* ptr, std::size_t size)
 {
 	Node<std::size_t>** node = (Node<std::size_t>**)(&data[startingPointerIndex]);
-	Node<std::size_t>* newNode = new (ptr) Node<std::size_t>(size, nullptr, nullptr);
+	SetData((uint8_t*)ptr, size, 0);
 
 	do
 	{
-		if ((*node)>newNode)
+		if ((*node) > (Node<std::size_t>*)ptr)
 		{
-			if ((*node) <= newNode + 1)
+			if ((uint8_t*)(*node) == (uint8_t*)ptr + size)
 			{
-				newNode->Next = (*node)->Next;
-				newNode->Previous = (*node)->Previous;
-				newNode->Value = (*node)->Value + size;
+				std::size_t temp = (*node)->Value;
+				(*node)->Value += size;
+				*(Node<std::size_t>*)ptr = **node;
+				SetData((uint8_t*)ptr + 24, temp, 0);
+				;
 			}
 			else
 			{
+				Node<std::size_t>* newNode = new (ptr) Node<std::size_t>(size, nullptr, nullptr);
 				newNode->Next = (*node);
 				newNode->Previous = (*node)->Previous;
 				(*node)->Previous = newNode;
+				if (newNode->Previous != nullptr) newNode->Previous->Next = newNode;
+				if (newNode->Next != nullptr) newNode->Next->Previous = newNode;
 			}
-			if (newNode->Previous != nullptr) newNode->Next->Previous = newNode;
-			if (newNode->Next != nullptr) newNode->Next->Previous = newNode;
+
+			Node<std::size_t>* newNode = (Node<std::size_t>*)ptr;
+			if (newNode->Previous != nullptr && (uint8_t*)((newNode)->Previous) + ((newNode)->Previous)->Value == (uint8_t*)(newNode))
+			{
+				newNode->Value += (newNode->Previous)->Value;
+				*(Node<std::size_t>*)newNode->Previous = *newNode;
+			}
 		}
 		else
 		{
