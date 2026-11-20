@@ -102,13 +102,15 @@ void MemoryAllicator<Capacity>::Free(void* ptr, std::size_t size)
 	{
 		if ((*node) > (Node<std::size_t>*)ptr)
 		{
+			Node<std::size_t> temp = **node;
 			if ((uint8_t*)(*node) == (uint8_t*)ptr + size)
 			{
-				std::size_t temp = (*node)->Value;
-				(*node)->Value += size;
-				*(Node<std::size_t>*)ptr = **node;
-				SetData((uint8_t*)ptr + 24, temp, 0);
-				;
+				Node<std::size_t>* newNode = new (ptr) Node<std::size_t>(size + (*node)->Value, nullptr, nullptr);
+				newNode->Next = temp.Next;
+				newNode->Previous = temp.Previous;
+				*node = newNode;
+				if (newNode->Previous != nullptr) newNode->Previous->Next = newNode;
+				if (newNode->Next != nullptr) newNode->Next->Previous = newNode;
 			}
 			else
 			{
@@ -116,16 +118,19 @@ void MemoryAllicator<Capacity>::Free(void* ptr, std::size_t size)
 				newNode->Next = (*node);
 				newNode->Previous = (*node)->Previous;
 				(*node)->Previous = newNode;
+				*node = newNode;
 				if (newNode->Previous != nullptr) newNode->Previous->Next = newNode;
 				if (newNode->Next != nullptr) newNode->Next->Previous = newNode;
 			}
 
+			
 			Node<std::size_t>* newNode = (Node<std::size_t>*)ptr;
 			if (newNode->Previous != nullptr && (uint8_t*)((newNode)->Previous) + ((newNode)->Previous)->Value == (uint8_t*)(newNode))
 			{
 				newNode->Value += (newNode->Previous)->Value;
 				*(Node<std::size_t>*)newNode->Previous = *newNode;
 			}
+			break;
 		}
 		else
 		{
